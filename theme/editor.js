@@ -92,6 +92,24 @@
     })
   })
 
+  // ---------- 编辑 / 预览 切换 ----------
+  const tabEdit = $('tab-edit')
+  const tabPreview = $('tab-preview')
+  function showMode(preview) {
+    if (preview) {
+      renderPreview()
+      bodyEl.hidden = true
+      previewEl.hidden = false
+    } else {
+      bodyEl.hidden = false
+      previewEl.hidden = true
+    }
+    if (tabEdit) tabEdit.classList.toggle('active', !preview)
+    if (tabPreview) tabPreview.classList.toggle('active', preview)
+  }
+  if (tabEdit) tabEdit.addEventListener('click', () => showMode(false))
+  if (tabPreview) tabPreview.addEventListener('click', () => showMode(true))
+
   // ---------- 草稿 ----------
   let saveTimer = null
   function saveDraft() {

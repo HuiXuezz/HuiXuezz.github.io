@@ -202,9 +202,8 @@ ${extraHead}
   <nav id="menu-panel" class="menu-panel" aria-label="主导航" hidden>
     <a class="${active === '首页' ? 'active' : ''}" href="${base}index.html">首页</a>
     <a class="${active === '随笔' ? 'active' : ''}" href="${base}posts.html">随笔</a>
-    <a class="${active === '学习笔记' ? 'active' : ''}" href="${base}notes.html">学习笔记</a>
-    <a class="${active === '写文章' ? 'active' : ''}" href="${base}editor.html">写文章</a>
-    <a href="${GITHUB_URL}" target="_blank" rel="noopener">GitHub</a>
+    <a class="${active === '笔记' ? 'active' : ''}" href="${base}notes.html">笔记</a>
+    <a class="${active === '创作' ? 'active' : ''}" href="${base}editor.html">创作</a>
   </nav>
 </div>
 
@@ -285,11 +284,11 @@ const homeList = posts.length ? posts.slice(0, 20) : []
 const homeMain = `<div class="list-header"><h2>最新随笔</h2></div>\n` +
   (homeList.length
     ? homeList.map(i => postEntry(i, '', 'post')).join('\n')
-    : `<div class="empty-box"><p>这里还空着，等你写下第一篇。</p><p class="hint">在 <code>content/posts/</code> 里新建一个 <code>.md</code> 文件，双击 <code>build.cmd</code>，文章就会出现在这里。</p><p class="hint">学习笔记放在 <code>content/notes/</code>。</p></div>`)
+    : `<div class="empty-box"><p>这里还空着，等你写下第一篇。</p><p class="hint">在 <code>content/posts/</code> 里新建一个 <code>.md</code> 文件，双击 <code>build.cmd</code>，文章就会出现在这里。</p><p class="hint">笔记放在 <code>content/notes/</code>。</p></div>`)
 
 fs.writeFileSync(path.join(OUT, 'index.html'), layout({ pageTitle: '', base: '', main: homeMain, posts, notes, active: '首页' }))
 fs.writeFileSync(path.join(OUT, 'posts.html'), renderList({ items: posts, base: '', type: 'post', heading: '随笔', posts, notes, active: '随笔' }))
-fs.writeFileSync(path.join(OUT, 'notes.html'), renderList({ items: notes, base: '', type: 'note', heading: '学习笔记', posts, notes, active: '学习笔记' }))
+fs.writeFileSync(path.join(OUT, 'notes.html'), renderList({ items: notes, base: '', type: 'note', heading: '笔记', posts, notes, active: '笔记' }))
 
 // 站内创作页（知乎式）
 const editorMain = `
@@ -305,10 +304,14 @@ const editorMain = `
   <div class="editor-meta">
     <select id="editor-type">
       <option value="posts">随笔</option>
-      <option value="notes">学习笔记</option>
+      <option value="notes">笔记</option>
     </select>
     <input id="editor-tags" type="text" placeholder="标签（逗号分隔）">
     <input id="editor-summary" type="text" placeholder="一句话摘要（可选）">
+  </div>
+  <div class="editor-tabs">
+    <button id="tab-edit" class="editor-tab active" type="button">编辑</button>
+    <button id="tab-preview" class="editor-tab" type="button">预览</button>
   </div>
   <div class="editor-toolbar" id="editor-toolbar">
     <button type="button" data-md="h2">H2</button>
@@ -325,7 +328,7 @@ const editorMain = `
   </div>
   <div class="editor-panes">
     <textarea id="editor-body" placeholder="开始写正文…&#10;支持 Markdown，公式用 $...$ 或 $$...$$"></textarea>
-    <div id="editor-preview" class="editor-preview"></div>
+    <div id="editor-preview" class="editor-preview" hidden></div>
   </div>
   <div class="editor-actions">
     <button id="editor-download" class="editor-btn" type="button">下载 .md</button>
@@ -347,7 +350,7 @@ const editorMain = `
 </div>`
 
 fs.writeFileSync(path.join(OUT, 'editor.html'), layout({
-  pageTitle: '写文章', base: '', main: editorMain, posts, notes, active: '写文章',
+  pageTitle: '创作', base: '', main: editorMain, posts, notes, active: '创作',
   wide: true, hideHero: true,
   extraHead: '<link rel="stylesheet" href="assets/editor.css">',
   extraScripts: '<script src="assets/marked.umd.js"></script><script src="assets/katex/katex.min.js"></script><script src="assets/editor.js"></script>',
@@ -363,7 +366,7 @@ function writeArticles(items, sub, base, type) {
   <div class="article-content">${item.html}</div>
 </article>
 <p class="back"><a href="${base}${sub}.html">← 返回列表</a>　·　<a href="${base}editor.html?edit=${encodeURIComponent(sub)}/${encodeURIComponent(item.slug)}">编辑本文</a></p>`
-    const html = layout({ pageTitle: item.title, base, main, posts, notes, active: type === 'post' ? '随笔' : '学习笔记' })
+    const html = layout({ pageTitle: item.title, base, main, posts, notes, active: type === 'post' ? '随笔' : '笔记' })
     fs.writeFileSync(path.join(OUT, sub, `${item.slug}.html`), html)
   }
 }
