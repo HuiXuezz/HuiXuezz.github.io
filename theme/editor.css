@@ -28,6 +28,8 @@
   padding: 6px 10px; border-radius: 4px; font-size: 13px; outline: none;
 }
 .editor-meta select:focus, .editor-meta input:focus { border-color: var(--accent); }
+.editor-pin { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; color: var(--muted); cursor: pointer; }
+.editor-pin input { width: auto; margin: 0; }
 .editor-tabs { display: flex; gap: 4px; margin: 8px 0 0; }
 .editor-tab {
   border: 1px solid var(--border); border-bottom: none; background: var(--bg); color: var(--muted);

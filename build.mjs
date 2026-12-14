@@ -87,13 +87,14 @@ function readDir(dir) {
       title: Array.isArray(meta.title) ? meta.title[0] : (meta.title || slug),
       subtitle: (meta.subtitle || '').toString(),
       date: (meta.date || '').toString(),
+      pinned: /^(true|1|yes|是)$/i.test(String(meta.pinned || '').toLowerCase()) || meta.pinned === true,
       tags: Array.isArray(meta.tags) ? meta.tags : (meta.tags ? [meta.tags] : []),
       summary: meta.summary || meta.subtitle || stripMarkdown(body).slice(0, 120),
       body,
       html: markdownToHtml(body),
     })
   }
-  out.sort((a, b) => String(b.date).localeCompare(String(a.date)))
+  out.sort((a, b) => (Number(b.pinned) - Number(a.pinned)) || String(b.date).localeCompare(String(a.date)))
   return out
 }
 
@@ -112,9 +113,9 @@ function postUrl(item, base, type) {
 function postEntry(item, base, type, author = AUTHOR) {
   const p = dateParts(item.date)
   const url = postUrl(item, base, type)
-  const tags = item.tags.map(t => `<a class="tag" href="${base}posts.html?tag=${encodeURIComponent(t)}">${escapeHtml(t)}</a>`).join(' ')
+  const tags = item.tags.map(t => `<a class="tag" href="${base}index.html?tag=${encodeURIComponent(t)}">${escapeHtml(t)}</a>`).join(' ')
   return `<div class="post-item" data-tags="${escapeHtml(item.tags.join('|'))}">
-  <h3 class="post-title"><a href="${url}">${escapeHtml(item.title)}</a>${tags ? ' ' + tags : ''}</h3>
+  <h3 class="post-title">${item.pinned ? '<span class="pin-badge">置顶</span>' : ''}<a href="${url}">${escapeHtml(item.title)}</a>${tags ? ' ' + tags : ''}</h3>
   <div class="post-body">
     <p><span class="post-summary">摘要：${escapeHtml(item.summary)}</span> <a class="read-more" href="${url}">阅读全文</a></p>
   </div>
@@ -278,12 +279,15 @@ try {
   if (fs.existsSync(katexJs)) fs.copyFileSync(katexJs, path.join(OUT, 'assets', 'katex', 'katex.min.js'))
 } catch (e) { console.warn('浏览器渲染库复制失败:', e.message) }
 
-// 首页：最新的随笔（博客）列表
-const homeList = posts.length ? posts.slice(0, 20) : []
-const homeMain = `<div class="list-header"><h2>最新随笔</h2></div>\n` +
-  (homeList.length
-    ? homeList.map(i => postEntry(i, '', 'post')).join('\n')
-    : `<div class="empty-box"><p>这里还空着，等你写下第一篇。</p><p class="hint">在 <code>content/posts/</code> 里新建一个 <code>.md</code> 文件，双击 <code>build.cmd</code>，文章就会出现在这里。</p><p class="hint">笔记放在 <code>content/notes/</code>。</p></div>`)
+// 首页：全部文章（随笔 + 笔记），置顶优先，其余按时间倒序；不显示栏目标题
+const homeItems = [
+  ...posts.map(i => ({ ...i, _type: 'post' })),
+  ...notes.map(i => ({ ...i, _type: 'note' })),
+].sort((a, b) => (Number(b.pinned) - Number(a.pinned)) || String(b.date).localeCompare(String(a.date)))
+
+const homeMain = homeItems.length
+  ? homeItems.map(i => postEntry(i, '', i._type)).join('\n')
+  : `<p class="empty">暂无文章</p>`
 
 fs.writeFileSync(path.join(OUT, 'index.html'), layout({ pageTitle: '', base: '', main: homeMain, posts, notes, active: '首页' }))
 fs.writeFileSync(path.join(OUT, 'posts.html'), renderList({ items: posts, base: '', type: 'post', heading: '随笔', posts, notes, active: '随笔' }))
@@ -307,6 +311,7 @@ const editorMain = `
       <option value="notes">笔记</option>
     </select>
     <input id="editor-tags" type="text" placeholder="标签">
+    <label class="editor-pin"><input id="editor-pinned" type="checkbox"> 置顶</label>
   </div>
   <div class="editor-tabs">
     <button id="tab-edit" class="editor-tab active" type="button">编辑</button>
@@ -358,13 +363,17 @@ fs.writeFileSync(path.join(OUT, 'editor.html'), layout({
 function writeArticles(items, sub, base, type) {
   for (const item of items) {
     const p = dateParts(item.date)
-    const tags = item.tags.map(t => `<a class="tag" href="${base}posts.html?tag=${encodeURIComponent(t)}">${escapeHtml(t)}</a>`).join(' ')
+    const tags = item.tags.map(t => `<a class="tag" href="${base}index.html?tag=${encodeURIComponent(t)}">${escapeHtml(t)}</a>`).join(' ')
     const main = `<article class="article-card">
   <h1>${escapeHtml(item.title)}</h1>
   ${item.subtitle ? `<div class="article-subtitle">${escapeHtml(item.subtitle)}</div>` : ''}
   <div class="article-meta"><span>${escapeHtml(p.full)}</span> · <span>${escapeHtml(AUTHOR)}</span> ${tags ? '· ' + tags : ''}</div>
   <div class="article-content">${item.html}</div>
 </article>
+<div class="article-tools" data-path="content/${sub}/${escapeHtml(item.slug)}.md" data-pinned="${item.pinned ? '1' : '0'}">
+  <button id="pin-btn" class="tool-btn" type="button">${item.pinned ? '取消置顶' : '置顶'}</button>
+  <button id="delete-btn" class="tool-btn danger" type="button">删除</button>
+</div>
 <p class="back"><a href="${base}${sub}.html">← 返回列表</a>　·　<a href="${base}editor.html?edit=${encodeURIComponent(sub)}/${encodeURIComponent(item.slug)}">编辑本文</a></p>`
     const html = layout({ pageTitle: item.title, base, main, posts, notes, active: type === 'post' ? '随笔' : '笔记' })
     fs.writeFileSync(path.join(OUT, sub, `${item.slug}.html`), html)

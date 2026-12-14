@@ -89,3 +89,91 @@
     }
   }
 })();
+
+// 文章操作：置顶 / 删除（通过 GitHub API，需要浏览器里保存的 Token）
+(function () {
+  const tools = document.querySelector('.article-tools')
+  if (!tools) return
+  const OWNER = 'HuiXuezz'
+  const REPO = 'HuiXuezz.github.io'
+  const BRANCH = 'main'
+  const API = `https://api.github.com/repos/${OWNER}/${REPO}`
+  const TOKEN_KEY = 'blog_github_token'
+  const path = tools.dataset.path
+  const pinnedNow = tools.dataset.pinned === '1'
+  const pinBtn = document.getElementById('pin-btn')
+  const delBtn = document.getElementById('delete-btn')
+  const base = document.body.dataset.base || ''
+  const encPath = path.split('/').map(encodeURIComponent).join('/')
+
+  function token() { return localStorage.getItem(TOKEN_KEY) || '' }
+  function needToken() {
+    if (token()) return true
+    alert('请先在创作页的 GitHub 设置里填入 Token')
+    location.href = base + 'editor.html'
+    return false
+  }
+  function b64enc(str) {
+    const bytes = new TextEncoder().encode(str)
+    let bin = ''
+    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000))
+    return btoa(bin)
+  }
+  function b64dec(b64) {
+    const bin = atob((b64 || '').replace(/\n/g, ''))
+    const bytes = new Uint8Array(bin.length)
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
+    return new TextDecoder().decode(bytes)
+  }
+  async function gh(method, url, body) {
+    const headers = { Accept: 'application/vnd.github+json', Authorization: `Bearer ${token()}` }
+    if (body) headers['Content-Type'] = 'application/json'
+    const res = await fetch(url, { method, headers, body: body ? JSON.stringify(body) : undefined })
+    if (!res.ok) {
+      const t = await res.text()
+      throw new Error(`GitHub ${res.status}：${t.slice(0, 160)}`)
+    }
+    return res.json()
+  }
+  function setPinned(raw, value) {
+    const m = /^---\r?\n([\s\S]*?)\r?\n---\r?\n/.exec(raw)
+    if (!m) return `---\npinned: ${value}\n---\n\n${raw}`
+    const fm = m[1].split(/\r?\n/).filter(line => !/^\s*pinned\s*:/i.test(line))
+    if (value !== null) fm.push(`pinned: ${value}`)
+    return `---\n${fm.join('\n')}\n---\n` + raw.slice(m[0].length)
+  }
+
+  if (pinBtn) pinBtn.addEventListener('click', async () => {
+    if (!needToken()) return
+    pinBtn.disabled = true
+    try {
+      const cur = await gh('GET', `${API}/contents/${encPath}?ref=${BRANCH}`)
+      const raw = b64dec(cur.content)
+      const next = setPinned(raw, pinnedNow ? null : 'true')
+      await gh('PUT', `${API}/contents/${encPath}`, {
+        message: (pinnedNow ? 'Unpin: ' : 'Pin: ') + path.split('/').pop(),
+        content: b64enc(next), sha: cur.sha, branch: BRANCH,
+      })
+      location.reload()
+    } catch (e) {
+      alert('操作失败：' + (e && e.message ? e.message : e))
+      pinBtn.disabled = false
+    }
+  })
+
+  if (delBtn) delBtn.addEventListener('click', async () => {
+    if (!needToken()) return
+    if (!confirm('确定删除这篇文章吗？')) return
+    delBtn.disabled = true
+    try {
+      const cur = await gh('GET', `${API}/contents/${encPath}?ref=${BRANCH}`)
+      await gh('DELETE', `${API}/contents/${encPath}`, {
+        message: 'Delete: ' + path.split('/').pop(), sha: cur.sha, branch: BRANCH,
+      })
+      location.href = base + 'index.html'
+    } catch (e) {
+      alert('删除失败：' + (e && e.message ? e.message : e))
+      delBtn.disabled = false
+    }
+  })
+})();
