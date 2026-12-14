@@ -1,0 +1,332 @@
+// editor.js —— 站内创作页（Markdown 编写 + 实时预览 + 发布到 GitHub）
+(function () {
+  const OWNER = 'HuiXuezz'
+  const REPO = 'HuiXuezz.github.io'
+  const BRANCH = 'main'
+  const API = `https://api.github.com/repos/${OWNER}/${REPO}`
+  const TOKEN_KEY = 'blog_github_token'
+  const DRAFT_KEY = 'blog_editor_draft'
+
+  const $ = (id) => document.getElementById(id)
+  const titleEl = $('editor-title')
+  const bodyEl = $('editor-body')
+  const previewEl = $('editor-preview')
+  const typeEl = $('editor-type')
+  const tagsEl = $('editor-tags')
+  const summaryEl = $('editor-summary')
+  const statusEl = $('editor-status')
+  const modal = $('editor-modal')
+  const tokenInput = $('editor-token-input')
+  if (!titleEl || !bodyEl) return
+
+  let editPath = null // 比如 content/posts/xxx.md；新建时为 null
+  const params = new URLSearchParams(location.search)
+  const editParam = params.get('edit')
+
+  const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  const setStatus = (s, isError) => {
+    if (!statusEl) return
+    statusEl.textContent = s || ''
+    statusEl.style.color = isError ? '#c0392b' : ''
+  }
+
+  // ---------- 预览渲染（与 build.mjs 的规则一致） ----------
+  function renderPreview() {
+    if (!previewEl) return
+    let text = bodyEl.value || ''
+    const codeBlocks = []
+    text = text.replace(/```[\s\S]*?```/g, (m) => {
+      codeBlocks.push(m)
+      return `\n\n@@CODEBLOCK${codeBlocks.length - 1}@@\n\n`
+    })
+    const maths = []
+    text = text.replace(/\$\$([\s\S]*?)\$\$/g, (_, expr) => {
+      maths.push({ expr, display: true })
+      return `@@MATH${maths.length - 1}@@`
+    })
+    text = text.replace(/(^|[^\\$])\$([^$\n]+?)\$(?!\$)/g, (all, pre, expr) => {
+      maths.push({ expr, display: false })
+      return pre + `@@MATH${maths.length - 1}@@`
+    })
+    let html = ''
+    try { html = window.marked.parse(text) } catch (e) { html = esc(text) }
+    html = html.replace(/@@MATH(\d+)@@/g, (_, i) => {
+      const m = maths[+i]
+      try { return window.katex.renderToString(m.expr.trim(), { displayMode: m.display, throwOnError: false }) }
+      catch { return `<code class="math-error">${esc(m.expr)}</code>` }
+    })
+    html = html.replace(/@@CODEBLOCK(\d+)@@/g, (_, i) => {
+      try { return window.marked.parse(codeBlocks[+i]) } catch { return `<pre>${esc(codeBlocks[+i])}</pre>` }
+    })
+    previewEl.innerHTML = html || '<p class="empty-small">预览会显示在这里。</p>'
+  }
+  let previewTimer = null
+  bodyEl.addEventListener('input', () => {
+    clearTimeout(previewTimer)
+    previewTimer = setTimeout(renderPreview, 120)
+  })
+
+  // ---------- 工具栏 ----------
+  function insertAtCursor(before, after, placeholder) {
+    const start = bodyEl.selectionStart, end = bodyEl.selectionEnd
+    const selected = bodyEl.value.slice(start, end) || placeholder || ''
+    const text = before + selected + after
+    bodyEl.setRangeText(text, start, end, 'end')
+    bodyEl.focus()
+    renderPreview()
+  }
+  document.querySelectorAll('[data-md]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const act = btn.dataset.md
+      if (act === 'h2') insertAtCursor('\n## ', '\n', '小标题')
+      else if (act === 'h3') insertAtCursor('\n### ', '\n', '三级标题')
+      else if (act === 'bold') insertAtCursor('**', '**', '加粗文字')
+      else if (act === 'italic') insertAtCursor('*', '*', '斜体文字')
+      else if (act === 'quote') insertAtCursor('\n> ', '\n', '引用内容')
+      else if (act === 'code') insertAtCursor('\n```\n', '\n```\n', '代码')
+      else if (act === 'math') insertAtCursor('\n$$\n', '\n$$\n', '公式（LaTeX）')
+      else if (act === 'inlinemath') insertAtCursor('$', '$', '公式')
+      else if (act === 'link') insertAtCursor('[', '](https://)', '链接文字')
+      else if (act === 'ul') insertAtCursor('\n- ', '\n', '列表项')
+      else if (act === 'table') insertAtCursor('\n| 列1 | 列2 |\n| --- | --- |\n| 内容 | 内容 |\n', '', '')
+    })
+  })
+
+  // ---------- 草稿 ----------
+  let saveTimer = null
+  function saveDraft() {
+    try {
+      localStorage.setItem(DRAFT_KEY, JSON.stringify({
+        title: titleEl.value, body: bodyEl.value, type: typeEl.value,
+        tags: tagsEl.value, summary: summaryEl.value,
+        editPath, at: Date.now(),
+      }))
+    } catch (e) {}
+    setStatus('草稿已保存在本机浏览器')
+  }
+  function scheduleSave() {
+    clearTimeout(saveTimer)
+    saveTimer = setTimeout(() => {
+      try {
+        localStorage.setItem(DRAFT_KEY, JSON.stringify({
+          title: titleEl.value, body: bodyEl.value, type: typeEl.value,
+          tags: tagsEl.value, summary: summaryEl.value, editPath, at: Date.now(),
+        }))
+      } catch (e) {}
+    }, 600)
+  }
+  ;[titleEl, bodyEl, typeEl, tagsEl, summaryEl].forEach(el => el && el.addEventListener('input', scheduleSave))
+
+  function clearDraft() {
+    try { localStorage.removeItem(DRAFT_KEY) } catch (e) {}
+  }
+  function loadDraft() {
+    try {
+      const d = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null')
+      if (!d) return false
+      if (!d.title && !d.body) return false
+      titleEl.value = d.title || ''
+      bodyEl.value = d.body || ''
+      typeEl.value = d.type || 'posts'
+      tagsEl.value = d.tags || ''
+      summaryEl.value = d.summary || ''
+      editPath = d.editPath || null
+      renderPreview()
+      setStatus('已恢复上次草稿')
+      return true
+    } catch (e) { return false }
+  }
+
+  // ---------- 阅读 / 发布 ----------
+  function base64EncodeUtf8(str) {
+    const bytes = new TextEncoder().encode(str)
+    let bin = ''
+    const chunk = 0x8000
+    for (let i = 0; i < bytes.length; i += chunk) {
+      bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk))
+    }
+    return btoa(bin)
+  }
+  function base64DecodeUtf8(b64) {
+    const bin = atob(b64.replace(/\n/g, ''))
+    const bytes = new Uint8Array(bin.length)
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
+    return new TextDecoder().decode(bytes)
+  }
+  function apiHeaders() {
+    const token = localStorage.getItem(TOKEN_KEY)
+    const h = { Accept: 'application/vnd.github+json' }
+    if (token) h.Authorization = `Bearer ${token}`
+    return h
+  }
+  function encodePath(p) {
+    return p.split('/').map(encodeURIComponent).join('/')
+  }
+  function slugify(s) {
+    const v = String(s || '').trim()
+      .replace(/[\\/:*?"<>|#%&{}$!'@+`=;,()\[\]]/g, ' ')
+      .replace(/\s+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '')
+      .slice(0, 60)
+    return v || ('post-' + new Date().toISOString().slice(0, 19).replace(/[-:T]/g, ''))
+  }
+  function parseFrontMatter(text) {
+    const m = /^---\r?\n([\s\S]*?)\r?\n---\r?\n/.exec(text)
+    if (!m) return { meta: {}, body: text }
+    const meta = {}
+    for (const line of m[1].split(/\r?\n/)) {
+      const mm = /^([\w\u4e00-\u9fff-]+)\s*:\s*(.*)$/.exec(line.trim())
+      if (!mm) continue
+      let v = mm[2].trim()
+      if (/^\[.*\]$/.test(v)) v = v.slice(1, -1).split(',').map(x => x.trim().replace(/^['"]|['"]$/g, '')).filter(Boolean)
+      else v = v.replace(/^['"]|['"]$/g, '')
+      meta[mm[1]] = v
+    }
+    return { meta, body: text.slice(m[0].length) }
+  }
+  function buildMarkdown() {
+    const title = titleEl.value.trim()
+    const tags = tagsEl.value.split(/[,，]/).map(s => s.trim()).filter(Boolean)
+    const summary = summaryEl.value.trim()
+    const date = new Date().toISOString().slice(0, 10)
+    return `---\ntitle: ${title}\ndate: ${date}\ntags: [${tags.join(', ')}]\nsummary: ${summary}\n---\n\n${bodyEl.value.trim()}\n`
+  }
+
+  async function publish() {
+    const title = titleEl.value.trim()
+    if (!title) { setStatus('请先写标题', true); titleEl.focus(); return }
+    if (!bodyEl.value.trim()) { setStatus('正文还是空的', true); bodyEl.focus(); return }
+    const token = localStorage.getItem(TOKEN_KEY)
+    if (!token) { openModal(); return }
+
+    const typeDir = typeEl.value // posts 或 notes
+    const markdown = buildMarkdown()
+    const path = editPath || `content/${typeDir}/${slugify(title)}.md`
+    const url = `${API}/contents/${encodePath(path)}`
+
+    setStatus('正在发布…')
+    try {
+      // 先看是否已存在，拿 sha（更新时必需）
+      let sha = null
+      const head = await fetch(`${url}?ref=${BRANCH}`, { headers: apiHeaders() })
+      if (head.ok) {
+        const j = await head.json()
+        sha = j.sha
+      } else if (head.status !== 404) {
+        const t = await head.text()
+        throw new Error(`读取仓库失败 (${head.status})：${t.slice(0, 120)}`)
+      }
+      const body = {
+        message: (sha ? 'Update' : 'Add') + `: ${title}`,
+        content: base64EncodeUtf8(markdown),
+        branch: BRANCH,
+      }
+      if (sha) body.sha = sha
+      const res = await fetch(url, {
+        method: 'PUT',
+        headers: { ...apiHeaders(), 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+      if (!res.ok) {
+        const t = await res.text()
+        throw new Error(`GitHub ${res.status}：${t.slice(0, 160)}`)
+      }
+      const result = await res.json()
+      editPath = path
+      clearDraft()
+      setStatus('已发布！GitHub Actions 正在重新构建站点，通常 1–2 分钟后上线。')
+      console.log('published', result.content && result.content.html_url)
+    } catch (e) {
+      setStatus('发布失败：' + (e && e.message ? e.message : e), true)
+    }
+  }
+
+  async function loadForEdit() {
+    if (!editParam) return
+    const rel = 'content/' + editParam.replace(/^\/+/, '')
+    const path = rel.endsWith('.md') ? rel : rel + '.md'
+    setStatus('正在读取文章…')
+    try {
+      const url = `${API}/contents/${encodePath(path)}?ref=${BRANCH}`
+      const res = await fetch(url, { headers: apiHeaders() })
+      if (!res.ok) throw new Error('HTTP ' + res.status)
+      const j = await res.json()
+      const raw = base64DecodeUtf8(j.content || '')
+      const { meta, body } = parseFrontMatter(raw)
+      titleEl.value = meta.title || ''
+      tagsEl.value = Array.isArray(meta.tags) ? meta.tags.join(', ') : (meta.tags || '')
+      summaryEl.value = meta.summary || ''
+      typeEl.value = path.includes('/notes/') ? 'notes' : 'posts'
+      bodyEl.value = body
+      editPath = path
+      renderPreview()
+      setStatus('已载入原文，修改后点「发布」即可更新')
+    } catch (e) {
+      setStatus('读取失败：' + (e && e.message ? e.message : e), true)
+    }
+  }
+
+  // ---------- Token 设置弹窗 ----------
+  function openModal() {
+    if (!modal) return
+    modal.hidden = false
+    if (tokenInput) tokenInput.value = localStorage.getItem(TOKEN_KEY) || ''
+    if (tokenInput) tokenInput.focus()
+  }
+  function closeModal() { if (modal) modal.hidden = true }
+  const tokenBtn = $('editor-token')
+  if (tokenBtn) tokenBtn.addEventListener('click', openModal)
+  const tokenSave = $('editor-token-save')
+  if (tokenSave) tokenSave.addEventListener('click', () => {
+    if (tokenInput && tokenInput.value.trim()) localStorage.setItem(TOKEN_KEY, tokenInput.value.trim())
+    closeModal()
+    setStatus('Token 已保存在本机浏览器（不会上传到仓库）')
+  })
+  const tokenClear = $('editor-token-clear')
+  if (tokenClear) tokenClear.addEventListener('click', () => {
+    localStorage.removeItem(TOKEN_KEY)
+    if (tokenInput) tokenInput.value = ''
+    setStatus('已清除 Token')
+  })
+  const tokenClose = $('editor-token-close')
+  if (tokenClose) tokenClose.addEventListener('click', closeModal)
+
+  // ---------- 按钮 ----------
+  const publishBtn = $('editor-publish')
+  if (publishBtn) publishBtn.addEventListener('click', publish)
+  const draftBtn = $('editor-save')
+  if (draftBtn) draftBtn.addEventListener('click', saveDraft)
+  const newBtn = $('editor-new')
+  if (newBtn) newBtn.addEventListener('click', () => {
+    if (titleEl.value || bodyEl.value) {
+      if (!confirm('新建会清空当前内容，确定吗？（可以先点「保存草稿」）')) return
+    }
+    titleEl.value = ''
+    bodyEl.value = ''
+    tagsEl.value = ''
+    summaryEl.value = ''
+    editPath = null
+    clearDraft()
+    renderPreview()
+    setStatus('已新建空白文章')
+  })
+  const downloadBtn = $('editor-download')
+  if (downloadBtn) downloadBtn.addEventListener('click', () => {
+    const md = buildMarkdown()
+    const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' })
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(blob)
+    a.download = slugify(titleEl.value) + '.md'
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    setTimeout(() => URL.revokeObjectURL(a.href), 3000)
+  })
+
+  // ---------- 初始化 ----------
+  if (editParam) {
+    loadForEdit()
+  } else {
+    loadDraft()
+  }
+  renderPreview()
+})()
