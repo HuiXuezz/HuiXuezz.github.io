@@ -161,6 +161,11 @@
           location.reload()
           break
         } catch (e) {
+          if (e && e.status === 404) {
+            alert('文章不存在，可能已被删除')
+            location.href = base + 'index.html?t=' + Date.now()
+            return
+          }
           if (e && e.status === 409 && attempt === 0) continue
           throw e
         }
@@ -171,10 +176,24 @@
     }
   })
 
+  async function waitForBuildAndGoHome() {
+    for (let i = 0; i < 20; i++) {
+      await new Promise(r => setTimeout(r, 2000))
+      try {
+        const u = new URL(location.href)
+        u.searchParams.set('t', Date.now())
+        const res = await fetch(u.toString(), { cache: 'no-store' })
+        if (res.status === 404) break
+      } catch (e) {}
+    }
+    location.href = base + 'index.html?t=' + Date.now()
+  }
+
   if (delBtn) delBtn.addEventListener('click', async () => {
     if (!needToken()) return
     if (!confirm('确定删除这篇文章吗？')) return
     delBtn.disabled = true
+    delBtn.textContent = '删除中…'
     try {
       for (let attempt = 0; attempt < 2; attempt++) {
         try {
@@ -182,9 +201,14 @@
           await gh('DELETE', `${API}/contents/${encPath}`, {
             message: 'Delete: ' + path.split('/').pop(), sha: cur.sha, branch: BRANCH,
           })
-          location.href = base + 'index.html'
+          await waitForBuildAndGoHome()
           break
         } catch (e) {
+          if (e && e.status === 404) {
+            alert('文章已经删除')
+            location.href = base + 'index.html?t=' + Date.now()
+            return
+          }
           if (e && e.status === 409 && attempt === 0) continue
           throw e
         }
@@ -192,6 +216,7 @@
     } catch (e) {
       alert('删除失败：' + (e && e.message ? e.message : e))
       delBtn.disabled = false
+      delBtn.textContent = '删除'
     }
   })
 })();
