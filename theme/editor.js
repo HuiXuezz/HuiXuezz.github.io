@@ -103,6 +103,7 @@
       else if (act === 'h3') insertAtCursor('\n### ', '\n', '三级标题')
       else if (act === 'bold') insertAtCursor('**', '**', '加粗文字')
       else if (act === 'italic') insertAtCursor('*', '*', '斜体文字')
+      else if (act === 'strike') insertAtCursor('~~', '~~', '删除线文字')
       else if (act === 'quote') insertAtCursor('\n> ', '\n', '引用内容')
       else if (act === 'code') insertAtCursor('\n```\n', '\n```\n', '代码')
       else if (act === 'math') insertAtCursor('\n$$\n', '\n$$\n', '公式（LaTeX）')

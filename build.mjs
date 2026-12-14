@@ -348,6 +348,7 @@ const editorMain = `
     <button type="button" data-md="h3">H3</button>
     <button type="button" data-md="bold"><b>B</b></button>
     <button type="button" data-md="italic"><i>I</i></button>
+    <button type="button" data-md="strike"><s>S</s></button>
     <button type="button" data-md="quote">引用</button>
     <button type="button" data-md="code">代码块</button>
     <button type="button" data-md="math">公式块</button>
