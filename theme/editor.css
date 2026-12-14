@@ -30,6 +30,14 @@
 .editor-meta select:focus, .editor-meta input:focus { border-color: var(--accent); }
 .editor-pin { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; color: var(--muted); cursor: pointer; }
 .editor-pin input { width: auto; margin: 0; }
+.editor-cover-btn { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; color: var(--muted); cursor: pointer; border: 1px solid var(--border); border-radius: 4px; padding: 4px 10px; }
+.editor-cover-btn:hover { border-color: var(--accent); color: var(--accent); }
+.editor-cover-name { font-size: 12px; color: var(--light); max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.editor-cover-preview-wrap { position: relative; margin: 10px 0; max-width: 100%; }
+.editor-cover-preview-wrap[hidden] { display: none; }
+.editor-cover-preview-wrap img { display: block; width: 100%; max-height: 220px; object-fit: cover; border-radius: 4px; border: 1px solid var(--border); }
+.editor-cover-clear { position: absolute; top: 6px; right: 6px; border: none; background: rgba(0,0,0,.55); color: #fff; width: 26px; height: 26px; border-radius: 50%; cursor: pointer; line-height: 1; }
+.editor-cover-clear:hover { background: rgba(0,0,0,.75); }
 .editor-tabs { display: flex; gap: 4px; margin: 8px 0 0; }
 .editor-tab {
   border: 1px solid var(--border); border-bottom: none; background: var(--bg); color: var(--muted);

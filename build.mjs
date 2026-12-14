@@ -90,6 +90,7 @@ function readDir(dir) {
       date: (meta.date || '').toString(),
       pinned: /^(true|1|yes|是)$/i.test(String(meta.pinned || '').toLowerCase()) || meta.pinned === true,
       hideDate: /^(true|1|yes|是)$/i.test(String(meta.hideDate || '').toLowerCase()) || meta.hideDate === true,
+      cover: (meta.cover || '').toString(),
       tags: Array.isArray(meta.tags) ? meta.tags : (meta.tags ? [meta.tags] : []),
       summary: meta.summary || meta.subtitle || stripMarkdown(body).slice(0, 120),
       body,
@@ -111,19 +112,29 @@ function postUrl(item, base, type) {
   return type === 'post' ? `${base}posts/${encodeURIComponent(item.slug)}.html` : `${base}notes/${encodeURIComponent(item.slug)}.html`
 }
 
-// 博客园风格的一条随笔
+function coverUrl(item, base) {
+  const c = String(item.cover || '').trim()
+  if (!c) return ''
+  return /^https?:\/\//i.test(c) ? c : `${base}${c.replace(/^\.?\//, '')}`
+}
+
+// 文章卡片（参考博客园：标题 / 元信息 / 摘要 / 阅读全文）
 function postEntry(item, base, type, author = AUTHOR) {
   const p = dateParts(item.date)
   const url = postUrl(item, base, type)
   const tags = item.tags.map(t => `<a class="tag" href="${base}index.html?tag=${encodeURIComponent(t)}">${escapeHtml(t)}</a>`).join(' ')
+  const cover = coverUrl(item, base)
   return `<div class="post-item" data-tags="${escapeHtml(item.tags.join('|'))}">
+  ${cover ? `<a class="post-cover" href="${url}"><img src="${escapeHtml(cover)}" alt="${escapeHtml(item.title)}" loading="lazy"></a>` : ''}
   <h3 class="post-title">${item.pinned ? '<span class="pin-badge">置顶</span>' : ''}<a href="${url}">${escapeHtml(item.title)}</a>${tags ? ' ' + tags : ''}</h3>
-  <div class="post-body">
-    <p><span class="post-summary">摘要：${escapeHtml(item.summary)}</span> <a class="read-more" href="${url}">阅读全文</a></p>
-  </div>
   <div class="post-meta">
-    ${item.hideDate ? '' : `posted @ <span class="post-time">${escapeHtml(p.full)}</span> `}${escapeHtml(author)} 阅读(0) 评论(0) 推荐(0)
+    ${item.hideDate ? '' : `<span class="meta-item"><span class="meta-ico">◷</span>发表于 ${escapeHtml(p.full)}</span>`}
+    <span class="meta-item"><span class="meta-ico">◉</span>阅读(0)</span>
+    <span class="meta-item"><span class="meta-ico">▣</span>评论(0)</span>
+    <span class="meta-item"><span class="meta-ico">♡</span>推荐(0)</span>
   </div>
+  <div class="post-summary-row"><span class="summary-label">摘要：</span>${escapeHtml(item.summary)}</div>
+  <div class="post-read"><a class="read-more" href="${url}">阅读全文 »</a></div>
 </div>`
 }
 
@@ -273,6 +284,12 @@ if (fs.existsSync(THEME)) {
   for (const f of fs.readdirSync(THEME)) fs.copyFileSync(path.join(THEME, f), path.join(OUT, 'assets', f))
 }
 
+// 文章封面图：content/covers → site/assets/covers
+const coversSrc = path.join(CONTENT, 'covers')
+const coversOut = path.join(OUT, 'assets', 'covers')
+if (fs.existsSync(coversOut)) fs.rmSync(coversOut, { recursive: true, force: true })
+if (fs.existsSync(coversSrc)) fs.cpSync(coversSrc, coversOut, { recursive: true, force: true })
+
 // 浏览器端渲染库（供站内编辑器实时预览用）
 try {
   const markedUmd = path.join(ROOT, 'node_modules', 'marked', 'lib', 'marked.umd.js')
@@ -315,6 +332,12 @@ const editorMain = `
     <input id="editor-tags" type="text" placeholder="标签">
     <label class="editor-pin"><input id="editor-pinned" type="checkbox"> 置顶</label>
     <label class="editor-pin"><input id="editor-hide-date" type="checkbox"> 隐藏时间</label>
+    <label class="editor-cover-btn"><input id="editor-cover" type="file" accept="image/*" hidden><span>封面</span></label>
+    <span id="editor-cover-name" class="editor-cover-name"></span>
+  </div>
+  <div id="editor-cover-preview-wrap" class="editor-cover-preview-wrap" hidden>
+    <img id="editor-cover-preview" alt="封面预览">
+    <button id="editor-cover-clear" class="editor-cover-clear" type="button" title="移除封面">✕</button>
   </div>
   <div class="editor-tabs">
     <button id="tab-edit" class="editor-tab active" type="button">编辑</button>
@@ -367,7 +390,9 @@ function writeArticles(items, sub, base, type) {
   for (const item of items) {
     const p = dateParts(item.date)
     const tags = item.tags.map(t => `<a class="tag" href="${base}index.html?tag=${encodeURIComponent(t)}">${escapeHtml(t)}</a>`).join(' ')
+    const cover = coverUrl(item, base)
     const main = `<article class="article-card">
+  ${cover ? `<img class="article-cover" src="${escapeHtml(cover)}" alt="">` : ''}
   <h1>${escapeHtml(item.title)}</h1>
   ${item.subtitle ? `<div class="article-subtitle">${escapeHtml(item.subtitle)}</div>` : ''}
   <div class="article-meta">${item.hideDate ? '' : `<span>${escapeHtml(p.full)}</span> · `}<span>${escapeHtml(AUTHOR)}</span> ${tags ? '· ' + tags : ''}</div>

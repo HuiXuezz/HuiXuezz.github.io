@@ -130,14 +130,21 @@ a:hover { color: var(--link-hover); text-decoration: underline; }
 .list-header h2 { margin: 0; font-size: 15px; font-weight: 600; }
 .list-header .count { font-size: 12px; color: var(--light); }
 
-.post-item { padding: 16px 0; border-bottom: 1px solid var(--border-light); }
-.post-title { margin: 0 0 8px; font-size: 16px; font-weight: 600; line-height: 1.5; }
-.post-title a { color: #1f6fb5; }
-.post-title a:hover { color: var(--link-hover); text-decoration: underline; }
-.post-body p { margin: 0; color: #444; font-size: 13.5px; }
-html[data-theme="dark"] .post-body p { color: #b9c4cf; }
-.read-more { white-space: nowrap; }
-.post-meta { margin-top: 8px; font-size: 12px; color: var(--light); }
+.post-item { padding: 22px 0; border-bottom: 1px solid var(--border-light); }
+.post-cover { display: block; margin-bottom: 14px; border-radius: 4px; overflow: hidden; }
+.post-cover img { display: block; width: 100%; height: auto; }
+.post-title { margin: 0 0 8px; font-size: 20px; font-weight: 600; line-height: 1.45; }
+.post-title a { color: #222; }
+html[data-theme="dark"] .post-title a { color: #e6edf3; }
+.post-title a:hover { color: var(--link); text-decoration: none; }
+.post-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin: 0 0 10px; font-size: 12px; color: var(--light); }
+.meta-item { display: inline-flex; align-items: center; gap: 4px; }
+.meta-ico { font-size: 11px; color: var(--light); }
+.post-summary-row { font-size: 14px; color: var(--muted); line-height: 1.7; margin-bottom: 8px; }
+.summary-label { color: var(--muted); }
+.post-read { font-size: 14px; }
+.read-more { color: var(--link); font-weight: 500; white-space: nowrap; border-bottom: 1px solid var(--link); }
+.read-more:hover { text-decoration: none; color: var(--link-hover); border-color: var(--link-hover); }
 .post-time { color: var(--muted); }
 
 /* 标签 */
@@ -182,6 +189,7 @@ html[data-theme="dark"] .sidebar .notice { color: #b5c0cb; }
 /* 文章页 */
 .article-card { }
 .article-card h1 { font-size: 24px; font-weight: 600; margin: 0 0 8px; line-height: 1.4; }
+.article-cover { display: block; width: 100%; height: auto; border-radius: 4px; margin-bottom: 18px; }
 .article-subtitle { font-size: 15px; color: var(--muted); margin: 0 0 10px; line-height: 1.5; }
 .article-meta { font-size: 12.5px; color: var(--light); padding-bottom: 10px; border-bottom: 1px solid var(--border); margin-bottom: 14px; }
 .article-content { font-size: 14.5px; line-height: 1.85; }

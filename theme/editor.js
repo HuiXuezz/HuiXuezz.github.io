@@ -15,6 +15,11 @@
   const tagsEl = $('editor-tags')
   const pinnedEl = $('editor-pinned')
   const hideDateEl = $('editor-hide-date')
+  const coverInput = $('editor-cover')
+  const coverName = $('editor-cover-name')
+  const coverPreviewWrap = $('editor-cover-preview-wrap')
+  const coverPreview = $('editor-cover-preview')
+  const coverClearBtn = $('editor-cover-clear')
   const subtitleEl = $('editor-subtitle')
   const statusEl = $('editor-status')
   const modal = $('editor-modal')
@@ -22,6 +27,20 @@
   if (!titleEl || !bodyEl) return
 
   let editPath = null // 比如 content/posts/xxx.md；新建时为 null
+  let coverPath = ''     // 已上传封面的路径，如 assets/covers/xxx.jpg
+  let coverFile = null   // 新选的本地封面文件（发布时上传）
+  function showCoverPreview(src, name) {
+    if (!coverPreviewWrap || !coverPreview) return
+    if (src) {
+      coverPreview.src = src
+      coverPreviewWrap.hidden = false
+      if (coverName) coverName.textContent = name || ''
+    } else {
+      coverPreview.removeAttribute('src')
+      coverPreviewWrap.hidden = true
+      if (coverName) coverName.textContent = ''
+    }
+  }
   const params = new URLSearchParams(location.search)
   const editParam = params.get('edit')
 
@@ -118,7 +137,7 @@
     try {
       localStorage.setItem(DRAFT_KEY, JSON.stringify({
         title: titleEl.value, subtitle: subtitleEl.value, body: bodyEl.value, type: typeEl.value,
-        tags: tagsEl.value, pinned: !!(pinnedEl && pinnedEl.checked), hideDate: !!(hideDateEl && hideDateEl.checked), editPath, at: Date.now(),
+        tags: tagsEl.value, pinned: !!(pinnedEl && pinnedEl.checked), hideDate: !!(hideDateEl && hideDateEl.checked), coverPath, editPath, at: Date.now(),
       }))
     } catch (e) {}
     setStatus('已保存')
@@ -129,12 +148,26 @@
       try {
         localStorage.setItem(DRAFT_KEY, JSON.stringify({
           title: titleEl.value, subtitle: subtitleEl.value, body: bodyEl.value, type: typeEl.value,
-          tags: tagsEl.value, pinned: !!(pinnedEl && pinnedEl.checked), hideDate: !!(hideDateEl && hideDateEl.checked), editPath, at: Date.now(),
+          tags: tagsEl.value, pinned: !!(pinnedEl && pinnedEl.checked), hideDate: !!(hideDateEl && hideDateEl.checked), coverPath, editPath, at: Date.now(),
         }))
       } catch (e) {}
     }, 600)
   }
   ;[titleEl, subtitleEl, bodyEl, typeEl, tagsEl, pinnedEl, hideDateEl].forEach(el => el && el.addEventListener('input', scheduleSave))
+  if (coverInput) coverInput.addEventListener('change', () => {
+    const f = coverInput.files && coverInput.files[0]
+    if (!f) return
+    coverFile = f
+    showCoverPreview(URL.createObjectURL(f), f.name)
+    scheduleSave()
+  })
+  if (coverClearBtn) coverClearBtn.addEventListener('click', () => {
+    coverFile = null
+    coverPath = ''
+    if (coverInput) coverInput.value = ''
+    showCoverPreview('', '')
+    scheduleSave()
+  })
 
   function clearDraft() {
     try { localStorage.removeItem(DRAFT_KEY) } catch (e) {}
@@ -151,6 +184,8 @@
       if (pinnedEl) pinnedEl.checked = !!d.pinned
       if (hideDateEl) hideDateEl.checked = !!d.hideDate
       subtitleEl.value = d.subtitle || d.summary || ''
+      coverPath = d.coverPath || ''
+      if (coverPath) showCoverPreview(coverPath, '')
       editPath = d.editPath || null
       renderPreview()
       setStatus('已恢复')
@@ -159,14 +194,16 @@
   }
 
   // ---------- 阅读 / 发布 ----------
-  function base64EncodeUtf8(str) {
-    const bytes = new TextEncoder().encode(str)
+  function base64EncodeBytes(bytes) {
     let bin = ''
     const chunk = 0x8000
     for (let i = 0; i < bytes.length; i += chunk) {
       bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk))
     }
     return btoa(bin)
+  }
+  function base64EncodeUtf8(str) {
+    return base64EncodeBytes(new TextEncoder().encode(str))
   }
   function base64DecodeUtf8(b64) {
     const bin = atob(b64.replace(/\n/g, ''))
@@ -182,6 +219,26 @@
   }
   function encodePath(p) {
     return p.split('/').map(encodeURIComponent).join('/')
+  }
+  async function uploadCover(file) {
+    if (!file) return ''
+    if (!/^image\//.test(file.type || '')) throw new Error('封面必须是图片')
+    const extMatch = /\.([a-z0-9]+)$/i.exec(file.name || '')
+    const ext = (extMatch ? extMatch[1] : 'jpg').toLowerCase()
+    const name = 'cover-' + Date.now() + '.' + ext
+    const path = 'content/covers/' + name
+    const buf = await file.arrayBuffer()
+    const content = base64EncodeBytes(new Uint8Array(buf))
+    const res = await fetch(`${API}/contents/${encodePath(path)}`, {
+      method: 'PUT',
+      headers: { ...apiHeaders(), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: 'Upload cover: ' + name, content, branch: BRANCH }),
+    })
+    if (!res.ok) {
+      const t = await res.text()
+      throw new Error(`封面上传失败 (${res.status})：${t.slice(0, 140)}`)
+    }
+    return 'assets/covers/' + name
   }
   function slugify(s) {
     const v = String(s || '').trim()
@@ -212,7 +269,8 @@
     const date = new Date().toISOString().slice(0, 10)
     const pinned = pinnedEl && pinnedEl.checked ? '\npinned: true' : ''
     const hideDate = hideDateEl && hideDateEl.checked ? '\nhideDate: true' : ''
-    return `---\ntitle: ${title}\nsubtitle: ${subtitle}\ndate: ${date}\ntags: [${tags.join(', ')}]${pinned}${hideDate}\n---\n\n${bodyEl.value.trim()}\n`
+    const cover = coverPath ? `\ncover: ${coverPath}` : ''
+    return `---\ntitle: ${title}\nsubtitle: ${subtitle}\ndate: ${date}\ntags: [${tags.join(', ')}]${pinned}${hideDate}${cover}\n---\n\n${bodyEl.value.trim()}\n`
   }
 
   async function publish() {
@@ -223,12 +281,19 @@
     if (!token) { openModal(); return }
 
     const typeDir = typeEl.value // posts 或 notes
-    const markdown = buildMarkdown()
     const path = editPath || `content/${typeDir}/${slugify(title)}.md`
     const url = `${API}/contents/${encodePath(path)}`
 
     setStatus('发布中…')
     try {
+      if (coverFile) {
+        setStatus('上传封面…')
+        coverPath = await uploadCover(coverFile)
+        coverFile = null
+        if (coverInput) coverInput.value = ''
+        if (coverName) coverName.textContent = coverPath.split('/').pop()
+      }
+      const markdown = buildMarkdown()
       // 先看是否已存在，拿 sha（更新时必需）
       let sha = null
       const head = await fetch(`${url}?ref=${BRANCH}`, { headers: apiHeaders(), cache: 'no-store' })
@@ -281,6 +346,10 @@
       if (pinnedEl) pinnedEl.checked = /^(true|1|yes|是)$/i.test(String(meta.pinned || '').toLowerCase()) || meta.pinned === true
       if (hideDateEl) hideDateEl.checked = /^(true|1|yes|是)$/i.test(String(meta.hideDate || '').toLowerCase()) || meta.hideDate === true
       subtitleEl.value = meta.subtitle || meta.summary || ''
+      coverPath = meta.cover || ''
+      coverFile = null
+      if (coverPath) showCoverPreview(coverPath, coverPath.split('/').pop())
+      else showCoverPreview('', '')
       typeEl.value = path.includes('/notes/') ? 'notes' : 'posts'
       bodyEl.value = body
       editPath = path
@@ -332,6 +401,10 @@
     tagsEl.value = ''
     if (pinnedEl) pinnedEl.checked = false
     if (hideDateEl) hideDateEl.checked = false
+    coverFile = null
+    coverPath = ''
+    if (coverInput) coverInput.value = ''
+    showCoverPreview('', '')
     editPath = null
     clearDraft()
     renderPreview()
