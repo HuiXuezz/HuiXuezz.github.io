@@ -101,7 +101,9 @@
   const TOKEN_KEY = 'blog_github_token'
   const path = tools.dataset.path
   const pinnedNow = tools.dataset.pinned === '1'
+  const hideDateNow = tools.dataset.hideDate === '1'
   const pinBtn = document.getElementById('pin-btn')
+  const hideDateBtn = document.getElementById('hide-date-btn')
   const delBtn = document.getElementById('delete-btn')
   const base = document.body.dataset.base || ''
   const encPath = path.split('/').map(encodeURIComponent).join('/')
@@ -137,13 +139,15 @@
     }
     return res.json()
   }
-  function setPinned(raw, value) {
+  function setFrontField(raw, field, value) {
     const m = /^---\r?\n([\s\S]*?)\r?\n---\r?\n/.exec(raw)
-    if (!m) return `---\npinned: ${value}\n---\n\n${raw}`
-    const fm = m[1].split(/\r?\n/).filter(line => !/^\s*pinned\s*:/i.test(line))
-    if (value !== null) fm.push(`pinned: ${value}`)
+    const re = new RegExp(`^\\s*${field}\\s*:`, 'i')
+    if (!m) return `---\n${field}: ${value}\n---\n\n${raw}`
+    const fm = m[1].split(/\r?\n/).filter(line => !re.test(line))
+    if (value !== null) fm.push(`${field}: ${value}`)
     return `---\n${fm.join('\n')}\n---\n` + raw.slice(m[0].length)
   }
+  function setPinned(raw, value) { return setFrontField(raw, 'pinned', value) }
 
   if (pinBtn) pinBtn.addEventListener('click', async () => {
     if (!needToken()) return
@@ -173,6 +177,37 @@
     } catch (e) {
       alert('操作失败：' + (e && e.message ? e.message : e))
       pinBtn.disabled = false
+    }
+  })
+
+  if (hideDateBtn) hideDateBtn.addEventListener('click', async () => {
+    if (!needToken()) return
+    hideDateBtn.disabled = true
+    try {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const cur = await gh('GET', `${API}/contents/${encPath}?ref=${BRANCH}`)
+          const raw = b64dec(cur.content)
+          const next = setFrontField(raw, 'hideDate', hideDateNow ? null : 'true')
+          await gh('PUT', `${API}/contents/${encPath}`, {
+            message: (hideDateNow ? 'Show date: ' : 'Hide date: ') + path.split('/').pop(),
+            content: b64enc(next), sha: cur.sha, branch: BRANCH,
+          })
+          location.reload()
+          break
+        } catch (e) {
+          if (e && e.status === 404) {
+            alert('文章不存在，可能已被删除')
+            location.href = base + 'index.html?t=' + Date.now()
+            return
+          }
+          if (e && e.status === 409 && attempt === 0) continue
+          throw e
+        }
+      }
+    } catch (e) {
+      alert('操作失败：' + (e && e.message ? e.message : e))
+      hideDateBtn.disabled = false
     }
   })
 

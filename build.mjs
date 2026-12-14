@@ -24,6 +24,7 @@ function escapeHtml(s) {
 }
 
 function parseFrontMatter(text) {
+  text = String(text || '').replace(/^\uFEFF/, '')
   const m = /^---\r?\n([\s\S]*?)\r?\n---\r?\n/.exec(text)
   if (!m) return { meta: {}, body: text }
   const meta = {}
@@ -88,6 +89,7 @@ function readDir(dir) {
       subtitle: (meta.subtitle || '').toString(),
       date: (meta.date || '').toString(),
       pinned: /^(true|1|yes|是)$/i.test(String(meta.pinned || '').toLowerCase()) || meta.pinned === true,
+      hideDate: /^(true|1|yes|是)$/i.test(String(meta.hideDate || '').toLowerCase()) || meta.hideDate === true,
       tags: Array.isArray(meta.tags) ? meta.tags : (meta.tags ? [meta.tags] : []),
       summary: meta.summary || meta.subtitle || stripMarkdown(body).slice(0, 120),
       body,
@@ -120,7 +122,7 @@ function postEntry(item, base, type, author = AUTHOR) {
     <p><span class="post-summary">摘要：${escapeHtml(item.summary)}</span> <a class="read-more" href="${url}">阅读全文</a></p>
   </div>
   <div class="post-meta">
-    posted @ <span class="post-time">${escapeHtml(p.full)}</span> ${escapeHtml(author)} 阅读(0) 评论(0) 推荐(0)
+    ${item.hideDate ? '' : `posted @ <span class="post-time">${escapeHtml(p.full)}</span> `}${escapeHtml(author)} 阅读(0) 评论(0) 推荐(0)
   </div>
 </div>`
 }
@@ -312,6 +314,7 @@ const editorMain = `
     </select>
     <input id="editor-tags" type="text" placeholder="标签">
     <label class="editor-pin"><input id="editor-pinned" type="checkbox"> 置顶</label>
+    <label class="editor-pin"><input id="editor-hide-date" type="checkbox"> 隐藏时间</label>
   </div>
   <div class="editor-tabs">
     <button id="tab-edit" class="editor-tab active" type="button">编辑</button>
@@ -367,11 +370,12 @@ function writeArticles(items, sub, base, type) {
     const main = `<article class="article-card">
   <h1>${escapeHtml(item.title)}</h1>
   ${item.subtitle ? `<div class="article-subtitle">${escapeHtml(item.subtitle)}</div>` : ''}
-  <div class="article-meta"><span>${escapeHtml(p.full)}</span> · <span>${escapeHtml(AUTHOR)}</span> ${tags ? '· ' + tags : ''}</div>
+  <div class="article-meta">${item.hideDate ? '' : `<span>${escapeHtml(p.full)}</span> · `}<span>${escapeHtml(AUTHOR)}</span> ${tags ? '· ' + tags : ''}</div>
   <div class="article-content">${item.html}</div>
 </article>
-<div class="article-tools" data-path="content/${sub}/${escapeHtml(item.slug)}.md" data-pinned="${item.pinned ? '1' : '0'}">
+<div class="article-tools" data-path="content/${sub}/${escapeHtml(item.slug)}.md" data-pinned="${item.pinned ? '1' : '0'}" data-hide-date="${item.hideDate ? '1' : '0'}">
   <button id="pin-btn" class="tool-btn" type="button">${item.pinned ? '取消置顶' : '置顶'}</button>
+  <button id="hide-date-btn" class="tool-btn" type="button">${item.hideDate ? '显示时间' : '隐藏时间'}</button>
   <button id="delete-btn" class="tool-btn danger" type="button">删除</button>
 </div>
 <p class="back"><a href="${base}${sub}.html">← 返回列表</a>　·　<a href="${base}editor.html?edit=${encodeURIComponent(sub)}/${encodeURIComponent(item.slug)}">编辑本文</a></p>`

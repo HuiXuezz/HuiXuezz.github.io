@@ -14,6 +14,7 @@
   const typeEl = $('editor-type')
   const tagsEl = $('editor-tags')
   const pinnedEl = $('editor-pinned')
+  const hideDateEl = $('editor-hide-date')
   const subtitleEl = $('editor-subtitle')
   const statusEl = $('editor-status')
   const modal = $('editor-modal')
@@ -117,7 +118,7 @@
     try {
       localStorage.setItem(DRAFT_KEY, JSON.stringify({
         title: titleEl.value, subtitle: subtitleEl.value, body: bodyEl.value, type: typeEl.value,
-        tags: tagsEl.value, pinned: !!(pinnedEl && pinnedEl.checked), editPath, at: Date.now(),
+        tags: tagsEl.value, pinned: !!(pinnedEl && pinnedEl.checked), hideDate: !!(hideDateEl && hideDateEl.checked), editPath, at: Date.now(),
       }))
     } catch (e) {}
     setStatus('已保存')
@@ -128,12 +129,12 @@
       try {
         localStorage.setItem(DRAFT_KEY, JSON.stringify({
           title: titleEl.value, subtitle: subtitleEl.value, body: bodyEl.value, type: typeEl.value,
-          tags: tagsEl.value, pinned: !!(pinnedEl && pinnedEl.checked), editPath, at: Date.now(),
+          tags: tagsEl.value, pinned: !!(pinnedEl && pinnedEl.checked), hideDate: !!(hideDateEl && hideDateEl.checked), editPath, at: Date.now(),
         }))
       } catch (e) {}
     }, 600)
   }
-  ;[titleEl, subtitleEl, bodyEl, typeEl, tagsEl, pinnedEl].forEach(el => el && el.addEventListener('input', scheduleSave))
+  ;[titleEl, subtitleEl, bodyEl, typeEl, tagsEl, pinnedEl, hideDateEl].forEach(el => el && el.addEventListener('input', scheduleSave))
 
   function clearDraft() {
     try { localStorage.removeItem(DRAFT_KEY) } catch (e) {}
@@ -148,6 +149,7 @@
       typeEl.value = d.type || 'posts'
       tagsEl.value = d.tags || ''
       if (pinnedEl) pinnedEl.checked = !!d.pinned
+      if (hideDateEl) hideDateEl.checked = !!d.hideDate
       subtitleEl.value = d.subtitle || d.summary || ''
       editPath = d.editPath || null
       renderPreview()
@@ -189,6 +191,7 @@
     return v || ('post-' + new Date().toISOString().slice(0, 19).replace(/[-:T]/g, ''))
   }
   function parseFrontMatter(text) {
+    text = String(text || '').replace(/^\uFEFF/, '')
     const m = /^---\r?\n([\s\S]*?)\r?\n---\r?\n/.exec(text)
     if (!m) return { meta: {}, body: text }
     const meta = {}
@@ -208,7 +211,8 @@
     const tags = tagsEl.value.split('#').map(s => s.trim().replace(/^#+/, '')).filter(Boolean)
     const date = new Date().toISOString().slice(0, 10)
     const pinned = pinnedEl && pinnedEl.checked ? '\npinned: true' : ''
-    return `---\ntitle: ${title}\nsubtitle: ${subtitle}\ndate: ${date}\ntags: [${tags.join(', ')}]${pinned}\n---\n\n${bodyEl.value.trim()}\n`
+    const hideDate = hideDateEl && hideDateEl.checked ? '\nhideDate: true' : ''
+    return `---\ntitle: ${title}\nsubtitle: ${subtitle}\ndate: ${date}\ntags: [${tags.join(', ')}]${pinned}${hideDate}\n---\n\n${bodyEl.value.trim()}\n`
   }
 
   async function publish() {
@@ -275,6 +279,7 @@
       titleEl.value = meta.title || ''
       tagsEl.value = Array.isArray(meta.tags) ? meta.tags.map(t => '#' + t).join(' ') : (meta.tags ? '#' + meta.tags : '')
       if (pinnedEl) pinnedEl.checked = /^(true|1|yes|是)$/i.test(String(meta.pinned || '').toLowerCase()) || meta.pinned === true
+      if (hideDateEl) hideDateEl.checked = /^(true|1|yes|是)$/i.test(String(meta.hideDate || '').toLowerCase()) || meta.hideDate === true
       subtitleEl.value = meta.subtitle || meta.summary || ''
       typeEl.value = path.includes('/notes/') ? 'notes' : 'posts'
       bodyEl.value = body
@@ -326,6 +331,7 @@
     bodyEl.value = ''
     tagsEl.value = ''
     if (pinnedEl) pinnedEl.checked = false
+    if (hideDateEl) hideDateEl.checked = false
     editPath = null
     clearDraft()
     renderPreview()
