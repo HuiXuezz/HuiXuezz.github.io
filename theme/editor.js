@@ -13,7 +13,7 @@
   const previewEl = $('editor-preview')
   const typeEl = $('editor-type')
   const tagsEl = $('editor-tags')
-  const summaryEl = $('editor-summary')
+  const subtitleEl = $('editor-subtitle')
   const statusEl = $('editor-status')
   const modal = $('editor-modal')
   const tokenInput = $('editor-token-input')
@@ -115,9 +115,8 @@
   function saveDraft() {
     try {
       localStorage.setItem(DRAFT_KEY, JSON.stringify({
-        title: titleEl.value, body: bodyEl.value, type: typeEl.value,
-        tags: tagsEl.value, summary: summaryEl.value,
-        editPath, at: Date.now(),
+        title: titleEl.value, subtitle: subtitleEl.value, body: bodyEl.value, type: typeEl.value,
+        tags: tagsEl.value, editPath, at: Date.now(),
       }))
     } catch (e) {}
     setStatus('草稿已保存在本机浏览器')
@@ -127,13 +126,13 @@
     saveTimer = setTimeout(() => {
       try {
         localStorage.setItem(DRAFT_KEY, JSON.stringify({
-          title: titleEl.value, body: bodyEl.value, type: typeEl.value,
-          tags: tagsEl.value, summary: summaryEl.value, editPath, at: Date.now(),
+          title: titleEl.value, subtitle: subtitleEl.value, body: bodyEl.value, type: typeEl.value,
+          tags: tagsEl.value, editPath, at: Date.now(),
         }))
       } catch (e) {}
     }, 600)
   }
-  ;[titleEl, bodyEl, typeEl, tagsEl, summaryEl].forEach(el => el && el.addEventListener('input', scheduleSave))
+  ;[titleEl, subtitleEl, bodyEl, typeEl, tagsEl].forEach(el => el && el.addEventListener('input', scheduleSave))
 
   function clearDraft() {
     try { localStorage.removeItem(DRAFT_KEY) } catch (e) {}
@@ -147,7 +146,7 @@
       bodyEl.value = d.body || ''
       typeEl.value = d.type || 'posts'
       tagsEl.value = d.tags || ''
-      summaryEl.value = d.summary || ''
+      subtitleEl.value = d.subtitle || d.summary || ''
       editPath = d.editPath || null
       renderPreview()
       setStatus('已恢复上次草稿')
@@ -203,10 +202,10 @@
   }
   function buildMarkdown() {
     const title = titleEl.value.trim()
-    const tags = tagsEl.value.split(/[,，]/).map(s => s.trim()).filter(Boolean)
-    const summary = summaryEl.value.trim()
+    const subtitle = subtitleEl.value.trim()
+    const tags = tagsEl.value.split('#').map(s => s.trim().replace(/^#+/, '')).filter(Boolean)
     const date = new Date().toISOString().slice(0, 10)
-    return `---\ntitle: ${title}\ndate: ${date}\ntags: [${tags.join(', ')}]\nsummary: ${summary}\n---\n\n${bodyEl.value.trim()}\n`
+    return `---\ntitle: ${title}\nsubtitle: ${subtitle}\ndate: ${date}\ntags: [${tags.join(', ')}]\n---\n\n${bodyEl.value.trim()}\n`
   }
 
   async function publish() {
@@ -271,8 +270,8 @@
       const raw = base64DecodeUtf8(j.content || '')
       const { meta, body } = parseFrontMatter(raw)
       titleEl.value = meta.title || ''
-      tagsEl.value = Array.isArray(meta.tags) ? meta.tags.join(', ') : (meta.tags || '')
-      summaryEl.value = meta.summary || ''
+      tagsEl.value = Array.isArray(meta.tags) ? meta.tags.map(t => '#' + t).join(' ') : (meta.tags ? '#' + meta.tags : '')
+      subtitleEl.value = meta.subtitle || meta.summary || ''
       typeEl.value = path.includes('/notes/') ? 'notes' : 'posts'
       bodyEl.value = body
       editPath = path
@@ -319,9 +318,9 @@
       if (!confirm('新建会清空当前内容，确定吗？（可以先点「保存草稿」）')) return
     }
     titleEl.value = ''
+    subtitleEl.value = ''
     bodyEl.value = ''
     tagsEl.value = ''
-    summaryEl.value = ''
     editPath = null
     clearDraft()
     renderPreview()

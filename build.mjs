@@ -85,9 +85,10 @@ function readDir(dir) {
     out.push({
       slug,
       title: Array.isArray(meta.title) ? meta.title[0] : (meta.title || slug),
+      subtitle: (meta.subtitle || '').toString(),
       date: (meta.date || '').toString(),
       tags: Array.isArray(meta.tags) ? meta.tags : (meta.tags ? [meta.tags] : []),
-      summary: meta.summary || stripMarkdown(body).slice(0, 120),
+      summary: meta.summary || meta.subtitle || stripMarkdown(body).slice(0, 120),
       body,
       html: markdownToHtml(body),
     })
@@ -300,14 +301,14 @@ const editorMain = `
     <span class="spacer"></span>
     <span id="editor-status" class="editor-status"></span>
   </div>
-  <input id="editor-title" class="editor-title" type="text" placeholder="请输入标题" autocomplete="off">
+  <input id="editor-title" class="editor-title" type="text" placeholder="请输入主标题" autocomplete="off">
+  <input id="editor-subtitle" class="editor-subtitle" type="text" placeholder="请输入副标题（可选）" autocomplete="off">
   <div class="editor-meta">
     <select id="editor-type">
       <option value="posts">随笔</option>
       <option value="notes">笔记</option>
     </select>
-    <input id="editor-tags" type="text" placeholder="标签（逗号分隔）">
-    <input id="editor-summary" type="text" placeholder="一句话摘要（可选）">
+    <input id="editor-tags" type="text" placeholder="标签">
   </div>
   <div class="editor-tabs">
     <button id="tab-edit" class="editor-tab active" type="button">编辑</button>
@@ -362,6 +363,7 @@ function writeArticles(items, sub, base, type) {
     const tags = item.tags.map(t => `<a class="tag" href="${base}posts.html?tag=${encodeURIComponent(t)}">${escapeHtml(t)}</a>`).join(' ')
     const main = `<article class="article-card">
   <h1>${escapeHtml(item.title)}</h1>
+  ${item.subtitle ? `<div class="article-subtitle">${escapeHtml(item.subtitle)}</div>` : ''}
   <div class="article-meta"><span>${escapeHtml(p.full)}</span> · <span>${escapeHtml(AUTHOR)}</span> ${tags ? '· ' + tags : ''}</div>
   <div class="article-content">${item.html}</div>
 </article>
