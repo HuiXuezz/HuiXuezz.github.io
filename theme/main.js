@@ -128,10 +128,12 @@
   async function gh(method, url, body) {
     const headers = { Accept: 'application/vnd.github+json', Authorization: `Bearer ${token()}` }
     if (body) headers['Content-Type'] = 'application/json'
-    const res = await fetch(url, { method, headers, body: body ? JSON.stringify(body) : undefined })
+    const res = await fetch(url, { method, headers, cache: 'no-store', body: body ? JSON.stringify(body) : undefined })
     if (!res.ok) {
       const t = await res.text()
-      throw new Error(`GitHub ${res.status}：${t.slice(0, 160)}`)
+      const err = new Error(`GitHub ${res.status}：${t.slice(0, 160)}`)
+      err.status = res.status
+      throw err
     }
     return res.json()
   }
@@ -147,14 +149,22 @@
     if (!needToken()) return
     pinBtn.disabled = true
     try {
-      const cur = await gh('GET', `${API}/contents/${encPath}?ref=${BRANCH}`)
-      const raw = b64dec(cur.content)
-      const next = setPinned(raw, pinnedNow ? null : 'true')
-      await gh('PUT', `${API}/contents/${encPath}`, {
-        message: (pinnedNow ? 'Unpin: ' : 'Pin: ') + path.split('/').pop(),
-        content: b64enc(next), sha: cur.sha, branch: BRANCH,
-      })
-      location.reload()
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const cur = await gh('GET', `${API}/contents/${encPath}?ref=${BRANCH}`)
+          const raw = b64dec(cur.content)
+          const next = setPinned(raw, pinnedNow ? null : 'true')
+          await gh('PUT', `${API}/contents/${encPath}`, {
+            message: (pinnedNow ? 'Unpin: ' : 'Pin: ') + path.split('/').pop(),
+            content: b64enc(next), sha: cur.sha, branch: BRANCH,
+          })
+          location.reload()
+          break
+        } catch (e) {
+          if (e && e.status === 409 && attempt === 0) continue
+          throw e
+        }
+      }
     } catch (e) {
       alert('操作失败：' + (e && e.message ? e.message : e))
       pinBtn.disabled = false
@@ -166,11 +176,19 @@
     if (!confirm('确定删除这篇文章吗？')) return
     delBtn.disabled = true
     try {
-      const cur = await gh('GET', `${API}/contents/${encPath}?ref=${BRANCH}`)
-      await gh('DELETE', `${API}/contents/${encPath}`, {
-        message: 'Delete: ' + path.split('/').pop(), sha: cur.sha, branch: BRANCH,
-      })
-      location.href = base + 'index.html'
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const cur = await gh('GET', `${API}/contents/${encPath}?ref=${BRANCH}`)
+          await gh('DELETE', `${API}/contents/${encPath}`, {
+            message: 'Delete: ' + path.split('/').pop(), sha: cur.sha, branch: BRANCH,
+          })
+          location.href = base + 'index.html'
+          break
+        } catch (e) {
+          if (e && e.status === 409 && attempt === 0) continue
+          throw e
+        }
+      }
     } catch (e) {
       alert('删除失败：' + (e && e.message ? e.message : e))
       delBtn.disabled = false

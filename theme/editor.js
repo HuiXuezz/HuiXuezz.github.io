@@ -227,7 +227,7 @@
     try {
       // 先看是否已存在，拿 sha（更新时必需）
       let sha = null
-      const head = await fetch(`${url}?ref=${BRANCH}`, { headers: apiHeaders() })
+      const head = await fetch(`${url}?ref=${BRANCH}`, { headers: apiHeaders(), cache: 'no-store' })
       if (head.ok) {
         const j = await head.json()
         sha = j.sha
@@ -267,7 +267,7 @@
     setStatus('读取中…')
     try {
       const url = `${API}/contents/${encodePath(path)}?ref=${BRANCH}`
-      const res = await fetch(url, { headers: apiHeaders() })
+      const res = await fetch(url, { headers: apiHeaders(), cache: 'no-store' })
       if (!res.ok) throw new Error('HTTP ' + res.status)
       const j = await res.json()
       const raw = base64DecodeUtf8(j.content || '')
