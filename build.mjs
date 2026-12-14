@@ -210,15 +210,13 @@ ${extraHead}
 
 ${hideHero ? '' : `<div class="blog-hero">
   <div class="hero-overlay"></div>
-  <div class="wrap hero-inner">
-    <h1 class="blog-title"><a href="${base}index.html">${escapeHtml(SITE_TITLE)}</a></h1>
-    <h2 class="blog-subtitle">${escapeHtml(SITE_SUBTITLE)}</h2>
+  <div class="hero-inner">
+    <div class="hero-art">HuiXuezz</div>
   </div>
 </div>`}
 
 <div class="wrap ${wide ? 'editor-wrap' : 'layout'}">
   <main class="main">${main}</main>
-  ${wide ? '' : sidebar({ base, posts, notes })}
 </div>
 
 <footer class="site-footer">
