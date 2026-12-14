@@ -119,7 +119,7 @@
         tags: tagsEl.value, editPath, at: Date.now(),
       }))
     } catch (e) {}
-    setStatus('草稿已保存在本机浏览器')
+    setStatus('已保存')
   }
   function scheduleSave() {
     clearTimeout(saveTimer)
@@ -149,7 +149,7 @@
       subtitleEl.value = d.subtitle || d.summary || ''
       editPath = d.editPath || null
       renderPreview()
-      setStatus('已恢复上次草稿')
+      setStatus('已恢复')
       return true
     } catch (e) { return false }
   }
@@ -210,8 +210,8 @@
 
   async function publish() {
     const title = titleEl.value.trim()
-    if (!title) { setStatus('请先写标题', true); titleEl.focus(); return }
-    if (!bodyEl.value.trim()) { setStatus('正文还是空的', true); bodyEl.focus(); return }
+    if (!title) { setStatus('标题不能为空', true); titleEl.focus(); return }
+    if (!bodyEl.value.trim()) { setStatus('正文不能为空', true); bodyEl.focus(); return }
     const token = localStorage.getItem(TOKEN_KEY)
     if (!token) { openModal(); return }
 
@@ -220,7 +220,7 @@
     const path = editPath || `content/${typeDir}/${slugify(title)}.md`
     const url = `${API}/contents/${encodePath(path)}`
 
-    setStatus('正在发布…')
+    setStatus('发布中…')
     try {
       // 先看是否已存在，拿 sha（更新时必需）
       let sha = null
@@ -250,7 +250,7 @@
       const result = await res.json()
       editPath = path
       clearDraft()
-      setStatus('已发布！GitHub Actions 正在重新构建站点，通常 1–2 分钟后上线。')
+      setStatus('已发布')
       console.log('published', result.content && result.content.html_url)
     } catch (e) {
       setStatus('发布失败：' + (e && e.message ? e.message : e), true)
@@ -261,7 +261,7 @@
     if (!editParam) return
     const rel = 'content/' + editParam.replace(/^\/+/, '')
     const path = rel.endsWith('.md') ? rel : rel + '.md'
-    setStatus('正在读取文章…')
+    setStatus('读取中…')
     try {
       const url = `${API}/contents/${encodePath(path)}?ref=${BRANCH}`
       const res = await fetch(url, { headers: apiHeaders() })
@@ -276,7 +276,7 @@
       bodyEl.value = body
       editPath = path
       renderPreview()
-      setStatus('已载入原文，修改后点「发布」即可更新')
+      setStatus('已载入')
     } catch (e) {
       setStatus('读取失败：' + (e && e.message ? e.message : e), true)
     }
@@ -296,7 +296,7 @@
   if (tokenSave) tokenSave.addEventListener('click', () => {
     if (tokenInput && tokenInput.value.trim()) localStorage.setItem(TOKEN_KEY, tokenInput.value.trim())
     closeModal()
-    setStatus('Token 已保存在本机浏览器（不会上传到仓库）')
+    setStatus('Token 已保存')
   })
   const tokenClear = $('editor-token-clear')
   if (tokenClear) tokenClear.addEventListener('click', () => {
@@ -324,7 +324,7 @@
     editPath = null
     clearDraft()
     renderPreview()
-    setStatus('已新建空白文章')
+    setStatus('已新建')
   })
   const downloadBtn = $('editor-download')
   if (downloadBtn) downloadBtn.addEventListener('click', () => {

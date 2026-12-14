@@ -301,8 +301,8 @@ const editorMain = `
     <span class="spacer"></span>
     <span id="editor-status" class="editor-status"></span>
   </div>
-  <input id="editor-title" class="editor-title" type="text" placeholder="请输入主标题" autocomplete="off">
-  <input id="editor-subtitle" class="editor-subtitle" type="text" placeholder="请输入副标题（可选）" autocomplete="off">
+  <input id="editor-title" class="editor-title" type="text" placeholder="主标题" autocomplete="off">
+  <input id="editor-subtitle" class="editor-subtitle" type="text" placeholder="副标题" autocomplete="off">
   <div class="editor-meta">
     <select id="editor-type">
       <option value="posts">随笔</option>
@@ -328,7 +328,7 @@ const editorMain = `
     <button type="button" data-md="table">表格</button>
   </div>
   <div class="editor-panes">
-    <textarea id="editor-body" placeholder="开始写正文…&#10;支持 Markdown，公式用 $...$ 或 $$...$$"></textarea>
+    <textarea id="editor-body" placeholder="正文"></textarea>
     <div id="editor-preview" class="editor-preview" hidden></div>
   </div>
   <div class="editor-actions">
